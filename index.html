@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>테트리스</title>
+    <!-- 구글 폰트 (Inter, 그리고 게임용 픽셀 폰트) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+    
+    <style>
+        /* 기본 스타일 및 폰트 설정 */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a1a2e; /* 어두운 남색 배경 */
+            color: #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden; /* 스크롤바 숨기기 */
+        }
+
+        h1 {
+            font-family: 'Press Start 2P', cursive;
+            color: #00e5ff; /* 밝은 청록색 */
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+            margin-bottom: 20px;
+        }
+
+        /* 게임 전체 컨테이너 */
+        .game-container {
+            display: flex;
+            gap: 20px;
+            background-color: #161625; /* 본문보다 약간 밝은 배경 */
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border: 2px solid #00e5ff;
+        }
+
+        /* 메인 게임 보드 (캔버스) */
+        #game-board {
+            background-color: #0c0c14; /* 매우 어두운 배경 */
+            border: 2px solid #4a4a6a;
+            border-radius: 8px;
+        }
+
+        /* 오른쪽 사이드바 (정보 패널) */
+        .side-panel {
+            display: flex;
+            flex-direction: column;
+            width: 150px;
+            gap: 15px;
+        }
+
+        /* 정보 표시용 카드 (점수, 다음 블록 등) */
+        .info-card {
+            background-color: #1a1a2e;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #4a4a6a;
+            text-align: center;
+        }
+
+        .info-card h3 {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 0.8rem;
+            margin-top: 0;
+            margin-bottom: 10px;
+            color: #00e5ff;
+        }
+
+        .info-card p {
+            font-family: 'Inter', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin: 0;
+            color: #ffffff;
+        }
+
+        /* 다음 블록 표시 캔버스 */
+        #next-piece {
+            background-color: #0c0c14;
+            border-radius: 4px;
+            display: block; /* 캔버스 아래 여백 제거 */
+            margin: 0 auto;
+        }
+
+        /* 시작 / 재시작 버튼 */
+        #start-button {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 0.9rem;
+            background: linear-gradient(145deg, #00e5ff, #00b8d4);
+            color: #161625;
+            border: none;
+            padding: 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 10px rgba(0, 229, 255, 0.3);
+        }
+
+        #start-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0, 229, 255, 0.5);
+        }
+
+        #start-button:active {
+            transform: translateY(1px);
+        }
+        
+        /* 게임 오버 및 메시지 모달 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            /* 기본적으로 숨김 */
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .modal-content {
+            background: #161625;
+            padding: 30px;
+            border-radius: 12px;
+            border: 2px solid #00e5ff;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            transform: scale(0.8);
+            transition: transform 0.3s ease;
+        }
+
+        /* 모달이 보일 때의 스타일 */
+        .modal-overlay.visible {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .modal-overlay.visible .modal-content {
+            transform: scale(1);
+        }
+
+        .modal-content h2 {
+            font-family: 'Press Start 2P', cursive;
+            color: #ff4d4d; /* 게임 오버 (빨간색) */
+            margin-bottom: 20px;
+        }
+
+        .modal-content p {
+            font-size: 1.2rem;
+            margin-bottom: 25px;
+        }
+        
+        /* 반응형 디자인 (모바일 화면) */
+        @media (max-width: 600px) {
+            body {
+                padding: 10px;
+                min-height: auto;
+            }
+            .game-container {
+                flex-direction: column;
+                padding: 10px;
+            }
+            .side-panel {
+                width: 100%;
+                flex-direction: row;
+                flex-wrap: wrap;
+                justify-content: space-around;
+                order: -1; /* 사이드 패널을 위로 */
+            }
+            .info-card {
+                flex-basis: 120px; /* 카드 기본 너비 */
+                flex-grow: 1;
+            }
+            h1 {
+                font-size: 1.5rem;
+            }
+            #start-button {
+                width: 100%;
+                margin-top: 10px;
+            }
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>T E T R I S</h1>
+
+    <div class="game-container">
+        <!-- 메인 게임 캔버스 -->
+        <canvas id="game-board"></canvas>
+        
+        <!-- 사이드 정보 패널 -->
+        <div class="side-panel">
+            <div class="info-card">
+                <h3>SCORE</h3>
+                <p id="score">0</p>
+            </div>
+            
+            <div class="info-card">
+                <h3>LEVEL</h3>
+                <p id="level">1</p>
+            </div>
+
+            <div class="info-card">
+                <h3>NEXT</h3>
+                <!-- 다음 블록 캔버스 -->
+                <canvas id="next-piece"></canvas>
+            </div>
+
+            <button id="start-button">START</button>
+        </div>
+    </div>
+    
+    <!-- 게임 오버 / 일시정지 메시지 모달 -->
+    <div id="message-modal" class="modal-overlay">
+        <div class="modal-content">
+            <h2 id="message-title">GAME OVER</h2>
+            <p id="message-text">최종 점수: 0</p>
+            <p style="font-size: 0.9rem; color: #aaa;">(시작 버튼을 눌러 다시 시작)</p>
+        </div>
+    </div>
+
+
+    <script>
+        // --- 1. DOM 요소 및 컨텍스트 가져오기 ---
+        const canvas = document.getElementById('game-board');
+        const ctx = canvas.getContext('2d');
+        const nextCanvas = document.getElementById('next-piece');
+        const nextCtx = nextCanvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const levelElement = document.getElementById('level');
+        const startButton = document.getElementById('start-button');
+        const messageModal = document.getElementById('message-modal');
+        const messageTitle = document.getElementById('message-title');
+        const messageText = document.getElementById('message-text');
+
+        // --- 2. 게임 상수 정의 ---
+        const ROWS = 20; // 세로 20칸
+        const COLS = 10; // 가로 10칸
+        const BLOCK_SIZE = 30; // 각 블록의 크기 (픽셀)
+        const NEXT_BLOCK_SIZE = 20; // 다음 블록 미리보기 크기
+
+        // 테트로미노 (블록) 모양 정의
+        const SHAPES = [
+            [], // 0번 인덱스 (빈 칸)
+            [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]], // I (일자)
+            [[2, 2], [2, 2]], // O (네모)
+            [[0, 3, 0], [3, 3, 3], [0, 0, 0]], // T
+            [[0, 4, 4], [4, 4, 0], [0, 0, 0]], // S
+            [[5, 5, 0], [0, 5, 5], [0, 0, 0]], // Z
+            [[6, 0, 0], [6, 6, 6], [0, 0, 0]], // J
+            [[0, 0, 7], [7, 7, 7], [0, 0, 0]]  // L
+        ];
+
+        // 테트로미노 색상 정의
+        const COLORS = [
+            '#0c0c14', // 0: 빈 칸 (캔버스 배경색)
+            '#00e5ff', // 1: I (청록)
+            '#f0ff00', // 2: O (노랑)
+            '#a000f0', // 3: T (보라)
+            '#00f000', // 4: S (초록)
+            '#f00000', // 5: Z (빨강)
+            '#0000f0', // 6: J (파랑)
+            '#f0a000'  // 7: L (주황)
+        ];
+
+        // --- 3. 게임 상태 변수 ---
+        let grid; // 게임 보드 (2D 배열)
+        let currentPiece; // 현재 움직이는 블록
+        let nextPiece; // 다음 나올 블록
+        let score;
+        let level;
+        let linesCleared;
+        let dropInterval; // 블록 떨어지는 속도
+        let dropCounter;
+        let lastTime;
+        let isGameOver;
+        let isPaused;
+        let animationFrameId; // requestAnimationFrame ID
+
+        // --- 4. 헬퍼 함수 ---
+
+        /**
+         * 빈 게임 그리드를 생성합니다.
+         * @returns {number[][]} 0으로 채워진 2D 배열
+         */
+        function createEmptyGrid() {
+            return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+        }
+
+        /**
+         * 랜덤한 테트로미노 객체를 생성합니다.
+         */
+        function createRandomPiece() {
+            const typeId = Math.floor(Math.random() * (SHAPES.length - 1)) + 1; // 1~7
+            const shape = SHAPES[typeId];
+            return {
+                shape: shape,
+                colorIndex: typeId,
+                x: Math.floor(COLS / 2) - Math.floor(shape[0].length / 2), // 중앙에서 시작
+                y: 0 // 맨 위에서 시작
+            };
+        }
+
+        /**
+         * 캔버스에 블록 하나를 그립니다.
+         * @param {CanvasRenderingContext2D} context - 그릴 캔버스 컨텍스트
+         * @param {number} x - x 좌표 (그리드 기준)
+         * @param {number} y - y 좌표 (그리드 기준)
+         * @param {number} colorIndex - 색상 인덱스
+         * @param {number} blockSize - 블록 크기
+         */
+        function drawBlock(context, x, y, colorIndex, blockSize) {
+            context.fillStyle = COLORS[colorIndex];
+            context.fillRect(x * blockSize, y * blockSize, blockSize, blockSize);
+            
+            // 약간의 입체감/테두리 효과
+            context.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+            context.lineWidth = 2;
+            context.strokeRect(x * blockSize, y * blockSize, blockSize, blockSize);
+        }
+
+        /**
+         * 전체 게임 보드 (고정된 블록 + 현재 블록)를 그립니다.
+         */
+        function draw() {
+            // 1. 캔버스 지우기 (배경색으로)
+            ctx.fillStyle = COLORS[0];
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 2. 그리드에 고정된 블록 그리기
+            grid.forEach((row, y) => {
+                row.forEach((value, x) => {
+                    if (value > 0) { // 빈 칸이 아니면
+                        drawBlock(ctx, x, y, value, BLOCK_SIZE);
+                    }
+                });
+            });
+
+            // 3. 현재 움직이는 블록 그리기
+            if (currentPiece) {
+                currentPiece.shape.forEach((row, dy) => {
+                    row.forEach((value, dx) => {
+                        if (value > 0) {
+                            drawBlock(ctx, currentPiece.x + dx, currentPiece.y + dy, currentPiece.colorIndex, BLOCK_SIZE);
+                        }
+                    });
+                });
+            }
+        }
+
+        /**
+         * 다음 블록 미리보기 캔버스를 그립니다.
+         */
+        function drawNextPiece() {
+            // 1. 캔버스 지우기
+            nextCtx.fillStyle = COLORS[0];
+            nextCtx.fillRect(0, 0, nextCanvas.width, nextCanvas.height);
+            
+            if (!nextPiece) return;
+
+            // 2. 블록을 캔버스 중앙에 그리기
+            const shape = nextPiece.shape;
+            const size = shape.length;
+            const offsetX = (nextCanvas.width - size * NEXT_BLOCK_SIZE) / 2;
+            const offsetY = (nextCanvas.height - size * NEXT_BLOCK_SIZE) / 2;
+
+            shape.forEach((row, dy) => {
+                row.forEach((value, dx) => {
+                    if (value > 0) {
+                        drawBlock(nextCtx, dx, dy, nextPiece.colorIndex, NEXT_BLOCK_SIZE);
+                        
+                        // drawBlock은 그리드 좌표 기준이므로, 미리보기 캔버스에 맞게 위치 조정
+                        // (위의 drawBlock은 픽셀 좌표가 아닌 그리드 좌표를 사용합니다. 
+                        // 여기서는 좀 더 명확하게 픽셀 좌표를 직접 계산합니다.)
+                        
+                        nextCtx.fillStyle = COLORS[nextPiece.colorIndex];
+                        nextCtx.fillRect(
+                            offsetX + dx * NEXT_BLOCK_SIZE, 
+                            offsetY + dy * NEXT_BLOCK_SIZE, 
+                            NEXT_BLOCK_SIZE, NEXT_BLOCK_SIZE
+                        );
+                        
+                        nextCtx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+                        nextCtx.lineWidth = 1;
+                        nextCtx.strokeRect(
+                            offsetX + dx * NEXT_BLOCK_SIZE, 
+                            offsetY + dy * NEXT_BLOCK_SIZE, 
+                            NEXT_BLOCK_SIZE, NEXT_BLOCK_SIZE
+                        );
+                    }
+                });
+            });
+        }
+
+        /**
+         * 현재 블록을 그리드에 고정시킵니다.
+         */
+        function lockPiece() {
+            currentPiece.shape.forEach((row, dy) => {
+                row.forEach((value, dx) => {
+                    if (value > 0) {
+                        // 블록이 게임 보드 상단을 벗어나면 게임 오버
+                        if (currentPiece.y + dy < 0) {
+                            gameOver();
+                            return;
+                        }
+                        grid[currentPiece.y + dy][currentPiece.x + dx] = currentPiece.colorIndex;
+                    }
+                });
+            });
+        }
+
+        /**
+         * 꽉 찬 가로줄이 있는지 확인하고 제거합니다.
+         */
+        function checkLineClear() {
+            let linesToClear = 0;
+            // 맨 아래 줄부터 확인
+            for (let y = ROWS - 1; y >= 0; y--) {
+                if (grid[y].every(value => value > 0)) { // 줄이 꽉 찼는지 확인
+                    linesToClear++;
+                    // 해당 줄을 제거하고 윗 줄들을 내림
+                    const removedRow = grid.splice(y, 1)[0].fill(0);
+                    grid.unshift(removedRow); // 맨 위에 빈 줄 추가
+                    y++; // 같은 줄을 다시 검사해야 함 (윗 줄이 내려왔으므로)
+                }
+            }
+            
+            if (linesToClear > 0) {
+                updateScore(linesToClear);
+            }
+        }
+
+        /**
+         * 점수와 레벨을 업데이트합니다.
+         * @param {number} lines - 한 번에 지운 줄 수
+         */
+        function updateScore(lines) {
+            // 점수 계산 (1줄: 100, 2줄: 300, 3줄: 500, 4줄(테트리스): 800)
+            const lineScores = [0, 100, 300, 500, 800];
+            score += lineScores[lines] * level;
+            linesCleared += lines;
+            
+            // 레벨 업데이트 (10줄마다 1레벨 업)
+            level = Math.floor(linesCleared / 10) + 1;
+            
+            // 레벨에 따라 속도 조절
+            dropInterval = Math.max(100, 1000 - (level - 1) * 100);
+
+            // UI 업데이트
+            scoreElement.textContent = score;
+            levelElement.textContent = level;
+        }
+
+        /**
+         * 다음 블록을 현재 블록으로 가져오고, 새 다음 블록을 생성합니다.
+         */
+        function spawnPiece() {
+            currentPiece = nextPiece;
+            nextPiece = createRandomPiece();
+            
+            // 새 블록 생성 시 충돌 (게임 오버)
+            if (!isValidMove(currentPiece.shape, currentPiece.x, currentPiece.y)) {
+                gameOver();
+            }
+
+            drawNextPiece();
+        }
+
+        /**
+         * 블록을 아래로 한 칸 이동시킵니다.
+         */
+        function moveDown() {
+            if (isGameOver || isPaused) return;
+
+            if (isValidMove(currentPiece.shape, currentPiece.x, currentPiece.y + 1)) {
+                currentPiece.y++;
+            } else {
+                // 바닥이나 다른 블록에 닿음
+                lockPiece();
+                checkLineClear();
+                if (!isGameOver) {
+                    spawnPiece();
+                }
+            }
+        }
+
+        /**
+         * 블록을 왼쪽/오른쪽으로 이동시킵니다.
+         * @param {number} dir - 방향 (-1: 왼쪽, 1: 오른쪽)
+         */
+        function moveHorizontal(dir) {
+            if (isGameOver || isPaused) return;
+
+            if (isValidMove(currentPiece.shape, currentPiece.x + dir, currentPiece.y)) {
+                currentPiece.x += dir;
+            }
+        }
+
+        /**
+         * 블록을 회전시킵니다. (시계 방향)
+         */
+        function rotate() {
+            if (isGameOver || isPaused) return;
+
+            const shape = currentPiece.shape;
+            const N = shape.length;
+            const newShape = Array.from({ length: N }, () => Array(N).fill(0));
+
+            // 2D 배열 회전
+            for (let y = 0; y < N; y++) {
+                for (let x = 0; x < N; x++) {
+                    newShape[x][N - 1 - y] = shape[y][x];
+                }
+            }
+            
+            // 회전 시 벽이나 다른 블록에 끼는 경우 (Wall Kick)
+            // 간단한 구현: 3번까지 옆으로 밀어보기
+            let newX = currentPiece.x;
+            for (let offset of [0, 1, -1, 2, -2]) {
+                if (isValidMove(newShape, newX + offset, currentPiece.y)) {
+                    currentPiece.shape = newShape;
+                    currentPiece.x = newX + offset;
+                    return; // 회전 성공
+                }
+            }
+            // 회전 실패
+        }
+
+        /**
+         * 블록을 즉시 바닥으로 내립니다 (Hard Drop).
+         */
+        function hardDrop() {
+            if (isGameOver || isPaused) return;
+
+            while (isValidMove(currentPiece.shape, currentPiece.x, currentPiece.y + 1)) {
+                currentPiece.y++;
+            }
+            lockPiece();
+            checkLineClear();
+            if (!isGameOver) {
+                spawnPiece();
+            }
+        }
+
+        /**
+         * 해당 위치로의 이동/회전이 유효한지 검사합니다.
+         * @param {number[][]} shape - 검사할 블록 모양
+         * @param {number} testX - 검사할 x 좌표
+         * @param {number} testY - 검사할 y 좌표
+         * @returns {boolean} 유효 여부
+         */
+        function isValidMove(shape, testX, testY) {
+            for (let y = 0; y < shape.length; y++) {
+                for (let x = 0; x < shape[y].length; x++) {
+                    if (shape[y][x] > 0) { // 블록 조각이 있는 위치만 검사
+                        const newX = testX + x;
+                        const newY = testY + y;
+
+                        // 1. 좌우 경계 검사
+                        if (newX < 0 || newX >= COLS) return false;
+                        
+                        // 2. 하단 경계 검사 (상단 경계는 통과 허용)
+                        if (newY >= ROWS) return false;
+                        
+                        // 3. 다른 블록과의 충돌 검사 (그리드 상단 제외)
+                        if (newY >= 0 && grid[newY][newX] > 0) return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        // --- 5. 게임 루프 ---
+        
+        /**
+         * 메인 게임 루프 (requestAnimationFrame 사용)
+         * @param {number} time - 현재 시간 (timestamp)
+         */
+        function gameLoop(time = 0) {
+            if (isGameOver) {
+                return; // 게임 오버 시 루프 종료
+            }
+            if (isPaused) {
+                animationFrameId = requestAnimationFrame(gameLoop);
+                return; // 일시정지 시 로직은 건너뛰고 다음 프레임 요청
+            }
+
+            // 시간 경과 계산
+            const deltaTime = time - lastTime;
+            lastTime = time;
+            dropCounter += deltaTime;
+
+            // 설정된 간격(dropInterval)마다 블록을 내림
+            if (dropCounter > dropInterval) {
+                moveDown();
+                dropCounter = 0; // 카운터 리셋
+            }
+
+            draw(); // 매 프레임마다 화면 그리기
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+        
+        // --- 6. 게임 오버 및 메시지 처리 ---
+
+        function gameOver() {
+            isGameOver = true;
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+            
+            // 모달 표시
+            messageTitle.textContent = "GAME OVER";
+            messageText.textContent = `최종 점수: ${score}`;
+            messageModal.classList.add('visible');
+            
+            startButton.textContent = "RESTART";
+        }
+        
+        function togglePause() {
+            if (isGameOver) return;
+            
+            isPaused = !isPaused;
+            if (isPaused) {
+                messageTitle.textContent = "PAUSED";
+                messageText.textContent = "(ESC 또는 시작 버튼으로 재개)";
+                messageModal.classList.add('visible');
+            } else {
+                messageModal.classList.remove('visible');
+            }
+        }
+
+        // --- 7. 게임 초기화 및 시작 ---
+        
+        /**
+         * 게임을 초기화하고 준비합니다.
+         */
+        function initGame() {
+            // 캔버스 크기 설정
+            canvas.width = COLS * BLOCK_SIZE;
+            canvas.height = ROWS * BLOCK_SIZE;
+            // 캔버스 크기를 조절한 후 컨텍스트 스케일링 (고해상도 디스플레이 대응 - 여기서는 생략)
+
+            // 다음 블록 캔버스 크기 설정
+            nextCanvas.width = 4 * NEXT_BLOCK_SIZE;
+            nextCanvas.height = 4 * NEXT_BLOCK_SIZE;
+            
+            resetGame();
+            draw(); // 초기 빈 보드 그리기
+            drawNextPiece(); // 초기 다음 블록 그리기
+        }
+
+        /**
+         * 게임 상태를 리셋합니다.
+         */
+        function resetGame() {
+            grid = createEmptyGrid();
+            score = 0;
+            level = 1;
+            linesCleared = 0;
+            dropInterval = 1000;
+            dropCounter = 0;
+            lastTime = 0;
+            isGameOver = false;
+            isPaused = false;
+            
+            nextPiece = createRandomPiece(); // 첫 '다음 블록' 준비
+            spawnPiece(); // '현재 블록' 생성 (이때 nextPiece도 새로고침됨)
+
+            scoreElement.textContent = score;
+            levelElement.textContent = level;
+            startButton.textContent = "START";
+            messageModal.classList.remove('visible');
+            
+            // 기존 루프 중지
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+        }
+        
+        /**
+         * 게임 시작/재시작/일시정지 토글
+         */
+        function startGame() {
+            if (isGameOver) {
+                // 게임 오버 상태에서 눌렀을 때 (재시작)
+                resetGame();
+                animationFrameId = requestAnimationFrame(gameLoop);
+                startButton.textContent = "PAUSE";
+            } else if (animationFrameId) {
+                // 게임이 실행 중일 때 (일시정지/재개)
+                togglePause();
+                startButton.textContent = isPaused ? "RESUME" : "PAUSE";
+            } else {
+                // 맨 처음 시작
+                animationFrameId = requestAnimationFrame(gameLoop);
+                startButton.textContent = "PAUSE";
+            }
+        }
+
+        // --- 8. 이벤트 리스너 ---
+        
+        document.addEventListener('keydown', (e) => {
+            if (isGameOver) return;
+
+            switch (e.key) {
+                case 'ArrowLeft':
+                    moveHorizontal(-1);
+                    break;
+                case 'ArrowRight':
+                    moveHorizontal(1);
+                    break;
+                case 'ArrowDown':
+                    moveDown();
+                    dropCounter = 0; // 아래 키 누르면 타이머 리셋
+                    break;
+                case 'ArrowUp': // 위 방향키로 회전
+                    rotate();
+                    break;
+                case ' ': // 스페이스 바로 하드 드롭
+                    e.preventDefault(); // 스페이스바의 기본 동작(스크롤) 방지
+                    hardDrop();
+                    break;
+                case 'Escape': // ESC로 일시정지
+                    startGame(); // (togglePause 대신 startGame을 호출하여 버튼 텍스트도 변경)
+                    break;
+            }
+        });
+
+        startButton.addEventListener('click', startGame);
+
+        // --- 9. 게임 실행 ---
+        initGame();
+
+    </script>
+</body>
+</html>
